@@ -43,8 +43,8 @@ message, and reset it to this header.
 
 - Load requests from a slicer: a plugin writes `load_requests` into this box's
   presence document (per printer: per slot the spool's uids, material and rack
-  place), and the box shows them - the wanted slots outlined in the grid, their
-  number on orange, with a count under it; a swatch of the colour, the maker,
+  place), and the box shows them - the wanted slots' number on an orange bar in
+  the grid, with a count under it; a swatch of the colour, the maker,
   the material and the place ("Karton Sunlu 250G, B5", the rack name left out
   when the font cannot draw it) in orange on the scan screen, and "No TigerTag
   set yet" for a spool that has no chip; and

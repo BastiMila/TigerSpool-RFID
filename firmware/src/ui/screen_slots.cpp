@@ -403,12 +403,6 @@ void show(const char* printerName, PrinterBackend* backend,
             lv_obj_set_style_outline_width(cell, 2, 0);
             lv_obj_set_style_outline_pad(cell, 2, 0);
             lv_obj_set_style_outline_color(cell, lv_color_hex(theme::ACCENT), 0);
-        } else if (i < 32 && (wantMask >> i) & 1u) {
-            // A slot a slicer job wants loaded: the line under the grid says
-            // what the mark means.
-            lv_obj_set_style_outline_width(cell, 2, 0);
-            lv_obj_set_style_outline_pad(cell, 2, 0);
-            lv_obj_set_style_outline_color(cell, lv_color_hex(theme::WARN), 0);
         }
 
         // Slot name above, the colour block with its material written inside,
@@ -428,12 +422,15 @@ void show(const char* printerName, PrinterBackend* backend,
         lv_obj_set_style_text_color(label, lv_color_hex(theme::TEXT), 0);
         if (i < 32 && (wantMask >> i) & 1u) {
             // The slot a slicer job wants loaded, named in the colour of the
-            // job: the number itself on orange, read before the outline is.
+            // job: the number on an orange bar the width of the cell. An
+            // outline round the whole cell was tried and read as stray lines
+            // beside it.
+            lv_obj_set_width(label, CELL_W);
+            lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
             lv_obj_set_style_bg_color(label, lv_color_hex(theme::WARN), 0);
             lv_obj_set_style_bg_opa(label, LV_OPA_COVER, 0);
             lv_obj_set_style_text_color(label, lv_color_hex(0x101010), 0);
             lv_obj_set_style_radius(label, 3, 0);
-            lv_obj_set_style_pad_hor(label, 5, 0);
         }
 
         lv_obj_t* block = lv_obj_create(cell);

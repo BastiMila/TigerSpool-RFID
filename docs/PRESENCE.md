@@ -189,8 +189,8 @@ load_requests: {                           // key: a printer id from printer_ids
 - **A spool with no chip yet** - an inventory id that is not hex, such as
   `TIGERDATA_...` - can never be matched by a scan. Its slot is shown with "No
   TigerTag set yet", and no spool sent there is called the wrong one.
-- On the device: the slot grid outlines the wanted slots, puts their number on
-  orange and says how many; the scan screen for a wanted slot shows, in orange,
+- On the device: the slot grid puts the wanted slots' number on an orange bar
+  and says how many; the scan screen for a wanted slot shows, in orange,
   a swatch of `color`, `brand` and `material`, and the place; a send of another
   spool to that slot goes through, and the result screen says it was not the
   spool the slicer asked for. `job`, `grams_needed` and `place` are not read.
