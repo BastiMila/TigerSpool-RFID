@@ -213,6 +213,8 @@ enum StrId : uint8_t {
     S_PULL_WEIGHTS,
     S_PULL_BUSY,
     S_PULL_DONE,
+    S_PULL_PART,
+    S_PUSH_PART,
     S_COUNT
 };
 

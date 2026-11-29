@@ -45,8 +45,11 @@ message, and reset it to this header.
   printer's slots: the account's `weight_available` for each lane this device
   filled is read (in the push's task, so the two never overlap) and put on the
   lane with `SET_WEIGHT` where it differs. For the sends whose weight did not
-  arrive from the account in time; the note says how many were set and how
-  many already matched, for three seconds.
+  arrive from the account in time; the note says how many were set, how many
+  already matched and how many could not be read (a failed read, no weight in
+  the account, or a write the printer refused), for three seconds. The push's
+  note names its failures the same way ("2 updated, 0 unchanged, 1 failed");
+  before, a partly failed push read as complete.
 
 - Load requests from a slicer: a plugin writes `load_requests` into this box's
   presence document (per printer: per slot the spool's uids, material and rack

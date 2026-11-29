@@ -1674,22 +1674,27 @@ static void weightPullTick() {
     PrinterBackend* be = (l && l->be && l->be->connected()) ? l->be : nullptr;
     PrinterBackend::SpoolLevel now[ttcloud::MAX_PUSH];
     const int nNow = be ? be->spoolLevels(now, ttcloud::MAX_PUSH) : 0;
-    int set = 0, same = 0;
+    // `missing`: no figure came back for the spool - the read failed, the
+    // account has no weight for it, or it is not in the account - or the
+    // printer refused the write. Counted, so a partial pull says so.
+    int set = 0, same = 0, missing = 0;
     for (int i = 0; i < n; i++) {
-        if (got[i].grams < 0) continue;
+        if (got[i].grams < 0) { missing++; continue; }
         int have = -1;
         for (int k = 0; k < nNow; k++) if (now[k].uid.equalsIgnoreCase(got[i].uid)) have = now[k].grams;
         if (have == got[i].grams) { same++; continue; }
         if (be && be->setSpoolWeight(got[i].uid, got[i].grams)) {
             set++;
             Serial.printf("[pull] %s: %d -> %d g on the printer\n", got[i].uid.c_str(), have, got[i].grams);
-        } else failed++;
+        } else missing++;
     }
-    char t[64];
-    if (failed && !set && !same) snprintf(t, sizeof(t), "%s", i18n::T(S_PUSH_FAIL));
-    else                         snprintf(t, sizeof(t), i18n::T(S_PULL_DONE), set, same);
+    char t[80];
+    if (failed && !set && !same)  snprintf(t, sizeof(t), "%s", i18n::T(S_PUSH_FAIL));
+    else if (missing)             snprintf(t, sizeof(t), i18n::T(S_PULL_PART), set, same, missing);
+    else                          snprintf(t, sizeof(t), i18n::T(S_PULL_DONE), set, same);
     pushNote = t; pushNoteAt = millis();
-    Serial.printf("[pull] done: %d set, %d unchanged, %d failed\n", set, same, failed);
+    Serial.printf("[pull] done: %d set, %d unchanged, %d missing (%d read failures)\n",
+                  set, same, missing, failed);
 }
 
 static void weightPushTick() {
@@ -1697,8 +1702,11 @@ static void weightPushTick() {
     int wr = 0, sk = 0, fa = 0;
     if (ttcloud::takeWeightPush(wr, sk, fa)) {
         char t[64];
-        if (fa && !wr) snprintf(t, sizeof(t), "%s", i18n::T(S_PUSH_FAIL));
-        else           snprintf(t, sizeof(t), i18n::T(S_PUSH_DONE), wr, sk);
+        // Failures are named whenever there are any: a push that wrote two
+        // spools and lost the third must not read as complete.
+        if (fa && !wr && !sk) snprintf(t, sizeof(t), "%s", i18n::T(S_PUSH_FAIL));
+        else if (fa)          snprintf(t, sizeof(t), i18n::T(S_PUSH_PART), wr, sk, fa);
+        else                  snprintf(t, sizeof(t), i18n::T(S_PUSH_DONE), wr, sk);
         pushNote = t; pushNoteAt = millis();
         Serial.printf("[push] done: %d written, %d skipped, %d failed\n", wr, sk, fa);
     }
