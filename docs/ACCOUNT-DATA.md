@@ -192,6 +192,8 @@ print finishes or is cancelled (`ttcloud::startWeightPush`):
   reported as the old one. A swap made entirely while the device was off is not
   seen; only the downwards rule stands between that and a wrong figure.
 - **No queue.** A failed write is lost; the next push carries the current figure.
+  Within one push, a request with no answer, a 429 or a 5xx is tried up to
+  five times, a second apart; the same weight written twice is harmless.
 
 **The other way, on its own button** ("Weights from the account",
 `ttcloud::startWeightPull`): for the same lanes, the account's

@@ -1774,11 +1774,46 @@ namespace {
         t["setToServerValue"] = "REQUEST_TIME";
     }
 
+    // Up to five tries for one request, a second apart, where another try can
+    // help: no answer at all, too many requests, a server fault. A refusal
+    // (4xx) is an answer and is not asked again. Only this task waits, and it
+    // holds no lock the interface needs.
+    constexpr int PUSH_TRIES = 5;
+    bool worthRetrying(int code) { return code <= 0 || code == 429 || code >= 500; }
+    int getTried(const String& url, String& resp) {
+        int c = 0;
+        for (int k = 0; k < PUSH_TRIES; k++) {
+            c = httpsGET(url, resp, g_idToken.c_str());
+            if (!worthRetrying(c)) break;
+            if (k + 1 < PUSH_TRIES) {
+                Serial.printf("[push] read http %d - try %d of %d\n", c, k + 2, PUSH_TRIES);
+                vTaskDelay(pdMS_TO_TICKS(1000));
+            }
+        }
+        return c;
+    }
+    int postTried(const String& url, const String& body, String& resp) {
+        int c = 0;
+        for (int k = 0; k < PUSH_TRIES; k++) {
+            c = httpsPOST(url, body, resp, g_idToken.c_str());
+            if (!worthRetrying(c)) break;
+            if (k + 1 < PUSH_TRIES) {
+                Serial.printf("[push] write http %d - try %d of %d\n", c, k + 2, PUSH_TRIES);
+                vTaskDelay(pdMS_TO_TICKS(1000));
+            }
+        }
+        return c;
+    }
+
     void pushTaskFn(void*) {
         int written = 0, skipped = 0, failed = 0;
         const String base = String("https://firestore.googleapis.com/v1/projects/") + PROJECT +
                             "/databases/(default)/documents";
-        const bool token = ensureToken();
+        bool token = false;
+        for (int k = 0; k < PUSH_TRIES && !token; k++) {
+            token = ensureToken();
+            if (!token && k + 1 < PUSH_TRIES) vTaskDelay(pdMS_TO_TICKS(1000));
+        }
         for (int i = 0; i < g_pushN; i++) {
             const String uid = stockKey(g_push[i].uid);
             const int grams = g_push[i].grams;
@@ -1786,9 +1821,9 @@ namespace {
             if (!token) { failed++; continue; }
             if (g_pushPull) {
                 String resp;
-                const int hc = httpsGET(base + "/users/" + g_uid + "/inventory/" + uid +
+                const int hc = getTried(base + "/users/" + g_uid + "/inventory/" + uid +
                                         "?mask.fieldPaths=weight_available&mask.fieldPaths=deleted",
-                                        resp, g_idToken.c_str());
+                                        resp);
                 JsonDocument d;
                 if (hc == 404) { skipped++; Serial.printf("[pull] %s: not in the account\n", uid.c_str()); continue; }
                 if (hc != 200 || deserializeJson(d, resp)) {
@@ -1804,9 +1839,9 @@ namespace {
             }
             // What the account holds now, and the twin chip if there is one.
             String resp;
-            const int hc = httpsGET(base + "/users/" + g_uid + "/inventory/" + uid +
+            const int hc = getTried(base + "/users/" + g_uid + "/inventory/" + uid +
                                     "?mask.fieldPaths=weight_available&mask.fieldPaths=twin_tag_uid"
-                                    "&mask.fieldPaths=deleted", resp, g_idToken.c_str());
+                                    "&mask.fieldPaths=deleted", resp);
             if (hc == 404) { skipped++; Serial.printf("[push] %s: not in the account\n", uid.c_str()); continue; }
             if (hc != 200) { failed++;  Serial.printf("[push] %s: read http %d\n", uid.c_str(), hc); continue; }
             JsonDocument d;
@@ -1830,7 +1865,9 @@ namespace {
             if (twin.length() && twin != uid) addWrite(writes, twin, grams);
             String body; serializeJson(c, body);
             String cr;
-            const int wc = httpsPOST(base + ":commit", body, cr, g_idToken.c_str());
+            // The same weight written twice is harmless, so a write whose
+            // answer was lost can be tried again.
+            const int wc = postTried(base + ":commit", body, cr);
             if (wc == 200) {
                 written++;
                 Serial.printf("[push] %s%s%s: %d -> %d g\n", uid.c_str(), twin.length() ? " + " : "",

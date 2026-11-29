@@ -1697,8 +1697,42 @@ static void weightPullTick() {
                   set, same, missing, failed);
 }
 
+// A button press that found the account's session taken - the presence beat
+// or the sync holds it for seconds on a weak network - is not answered with
+// "not reachable": it is started as soon as the session is free, for 20 s.
+static int      pendWeights = 0;          // 0 none, 1 push, 2 pull
+static int      pendPrinter = -1;
+static uint32_t pendAt = 0;
+static const uint32_t PEND_MS = 20000;
+
+static void weightButton(int kind, int printerIdx, PrinterBackend* be) {
+    const bool started = kind == 1 ? startPush(be, "button") : startPull(printerIdx, be);
+    if (started) { pendWeights = 0; return; }
+    pendWeights = kind; pendPrinter = printerIdx; pendAt = millis();
+    pushNote = i18n::T(kind == 1 ? S_PUSH_BUSY : S_PULL_BUSY); pushNoteAt = millis();
+    Serial.printf("[%s] account busy - starting when it is free\n", kind == 1 ? "push" : "pull");
+}
+
+static void weightPendingTick() {
+    if (!pendWeights || ttcloud::weightPushBusy()) return;
+    if (millis() - pendAt > PEND_MS) {
+        Serial.printf("[%s] account still busy after %lu s - gave up\n",
+                      pendWeights == 1 ? "push" : "pull", (unsigned long)(PEND_MS / 1000));
+        pendWeights = 0;
+        pushNote = i18n::T(S_PUSH_FAIL); pushNoteAt = millis();
+        return;
+    }
+    Link* l = linkFor(pendPrinter);
+    PrinterBackend* be = l ? l->be : nullptr;
+    const int kind = pendWeights;
+    const bool started = kind == 1 ? startPush(be, "button") : startPull(pendPrinter, be);
+    if (started) pendWeights = 0;
+    else         pushNoteAt = millis();       // keep the busy note up while waiting
+}
+
 static void weightPushTick() {
     weightPullTick();
+    weightPendingTick();
     int wr = 0, sk = 0, fa = 0;
     if (ttcloud::takeWeightPush(wr, sk, fa)) {
         char t[64];
@@ -3416,12 +3450,8 @@ void loop() {
                               printers[selectedPrinter].name.c_str());
             }
         }
-        if (screen_slots::takePush() && !ttcloud::weightPushBusy()) {
-            if (!startPush(backend, "button")) { pushNote = i18n::T(S_PUSH_FAIL); pushNoteAt = millis(); }
-        }
-        if (screen_slots::takePull() && !ttcloud::weightPushBusy()) {
-            if (!startPull(selectedPrinter, backend)) { pushNote = i18n::T(S_PUSH_FAIL); pushNoteAt = millis(); }
-        }
+        if (screen_slots::takePush() && !ttcloud::weightPushBusy()) weightButton(1, selectedPrinter, backend);
+        if (screen_slots::takePull() && !ttcloud::weightPushBusy()) weightButton(2, selectedPrinter, backend);
         if (screen_slots::takeRetry()) { linkRetry(); screen_slots::invalidate(); break; }
         if (screen_slots::takeBack()) { backToPrinters(); break; }
         int slot = screen_slots::takeTappedSlot();

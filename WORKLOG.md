@@ -50,6 +50,11 @@ message, and reset it to this header.
   the account, or a write the printer refused), for three seconds. The push's
   note names its failures the same way ("2 updated, 0 unchanged, 1 failed");
   before, a partly failed push read as complete.
+  Both buttons now try harder before saying "Account not reachable": a press
+  that finds the session held by the beat or the sync starts as soon as it is
+  free, for up to 20 s, and each read or write inside is tried up to five
+  times, a second apart, on no answer, 429 or a 5xx (a 4xx is an answer and
+  is not repeated).
 
 - Load requests from a slicer: a plugin writes `load_requests` into this box's
   presence document (per printer: per slot the spool's uids, material and rack
