@@ -28,6 +28,8 @@ volatile bool s_back = false;
 volatile bool s_push = false;
 lv_obj_t* s_pushNote = nullptr;   // the line under the push button, or null
 void onPush() { s_push = true; }
+volatile bool s_pull = false;
+void onPull() { s_pull = true; }
 lv_obj_t* s_progress = nullptr;   // the line under the spinner, or null
 // The grams line inside each block, or null where the printer reports none.
 // Its number changes while a printer prints; it is written into the label,
@@ -533,6 +535,7 @@ void show(const char* printerName, PrinterBackend* backend,
 
     if (canPush && n > 0) {
         frame::button(body, i18n::T(S_PUSH_WEIGHTS), 0, onPush);
+        frame::button(body, i18n::T(S_PULL_WEIGHTS), 0, onPull);
         s_pushNote = frame::caption(pushNote ? pushNote : "", theme::TEXT_DIM);
     }
 }
@@ -589,6 +592,7 @@ int  takeTappedSlot() { int v = s_tapped; s_tapped = -1; return v; }
 bool takeBack()       { bool v = s_back; s_back = false; return v; }
 bool takeRetry()      { bool v = s_retry; s_retry = false; return v; }
 bool takePush() { const bool p = s_push; s_push = false; return p; }
+bool takePull() { const bool p = s_pull; s_pull = false; return p; }
 bool takeCancelLink() { bool v = s_cancelLink; s_cancelLink = false; return v; }
 
 }  // namespace screen_slots

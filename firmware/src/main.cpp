@@ -1646,7 +1646,54 @@ static bool startPush(PrinterBackend* be, const char* why) {
     return true;
 }
 
+// The reverse of the push: the account's weights put on the printer's lanes.
+// For when the weight did not come from the account at the send - a slow
+// network, the beat holding the session - and the lane kept the chip's or
+// AFC's figure. The printer is found again by its index when the answer comes
+// back, never kept as a pointer: its link may have been dropped meanwhile.
+static int pullPrinter = -1;
+
+static bool startPull(int printerIdx, PrinterBackend* be) {
+    PrinterBackend::SpoolLevel lv[ttcloud::MAX_PUSH];
+    const int n = be ? be->spoolLevels(lv, ttcloud::MAX_PUSH) : 0;
+    if (n <= 0) { Serial.println("[pull] no spool of this device in the lanes"); return true; }
+    ttcloud::SpoolWeight w[ttcloud::MAX_PUSH];
+    for (int i = 0; i < n; i++) w[i].uid = lv[i].uid;
+    if (!ttcloud::startWeightPull(w, n)) return false;
+    pullPrinter = printerIdx;
+    Serial.printf("[pull] %d spool(s)\n", n);
+    pushNote = i18n::T(S_PULL_BUSY); pushNoteAt = millis();
+    return true;
+}
+
+static void weightPullTick() {
+    static ttcloud::SpoolWeight got[ttcloud::MAX_PUSH];
+    int n = 0, failed = 0;
+    if (!ttcloud::takeWeightPull(got, ttcloud::MAX_PUSH, n, failed)) return;
+    Link* l = linkFor(pullPrinter);
+    PrinterBackend* be = (l && l->be && l->be->connected()) ? l->be : nullptr;
+    PrinterBackend::SpoolLevel now[ttcloud::MAX_PUSH];
+    const int nNow = be ? be->spoolLevels(now, ttcloud::MAX_PUSH) : 0;
+    int set = 0, same = 0;
+    for (int i = 0; i < n; i++) {
+        if (got[i].grams < 0) continue;
+        int have = -1;
+        for (int k = 0; k < nNow; k++) if (now[k].uid.equalsIgnoreCase(got[i].uid)) have = now[k].grams;
+        if (have == got[i].grams) { same++; continue; }
+        if (be && be->setSpoolWeight(got[i].uid, got[i].grams)) {
+            set++;
+            Serial.printf("[pull] %s: %d -> %d g on the printer\n", got[i].uid.c_str(), have, got[i].grams);
+        } else failed++;
+    }
+    char t[64];
+    if (failed && !set && !same) snprintf(t, sizeof(t), "%s", i18n::T(S_PUSH_FAIL));
+    else                         snprintf(t, sizeof(t), i18n::T(S_PULL_DONE), set, same);
+    pushNote = t; pushNoteAt = millis();
+    Serial.printf("[pull] done: %d set, %d unchanged, %d failed\n", set, same, failed);
+}
+
 static void weightPushTick() {
+    weightPullTick();
     int wr = 0, sk = 0, fa = 0;
     if (ttcloud::takeWeightPush(wr, sk, fa)) {
         char t[64];
@@ -3363,6 +3410,9 @@ void loop() {
         }
         if (screen_slots::takePush() && !ttcloud::weightPushBusy()) {
             if (!startPush(backend, "button")) { pushNote = i18n::T(S_PUSH_FAIL); pushNoteAt = millis(); }
+        }
+        if (screen_slots::takePull() && !ttcloud::weightPushBusy()) {
+            if (!startPull(selectedPrinter, backend)) { pushNote = i18n::T(S_PUSH_FAIL); pushNoteAt = millis(); }
         }
         if (screen_slots::takeRetry()) { linkRetry(); screen_slots::invalidate(); break; }
         if (screen_slots::takeBack()) { backToPrinters(); break; }

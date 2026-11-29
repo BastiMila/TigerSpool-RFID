@@ -465,6 +465,19 @@ bool KlipperBackend::assign(int idx, const TagInfo& t) {
     return true;
 }
 
+bool KlipperBackend::setSpoolWeight(const String& uid, int grams) {
+    if (sys_ != SYS_AFC || !connected_ || grams < 0 || uid.isEmpty()) return false;
+    for (int i = 0; i < nSlots_; i++) {
+        if (!uid_[i].equalsIgnoreCase(uid)) continue;
+        JsonDocument p;
+        p["script"] = "SET_WEIGHT LANE=" + gv(lane_[i]) + " WEIGHT=" + String(grams);
+        if (!rpc("printer.gcode.script", p, ID_SCRIPT)) return false;
+        lastReq_ = millis() - 4500;      // read the lane back shortly, as after a send
+        return true;
+    }
+    return false;
+}
+
 int KlipperBackend::spoolLevels(SpoolLevel* out, int max) {
     // AFC only: it is the one system here that counts the weight down.
     if (sys_ != SYS_AFC || !connected_) return 0;

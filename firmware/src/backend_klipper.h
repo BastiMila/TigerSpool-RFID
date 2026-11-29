@@ -59,6 +59,7 @@ public:
     bool weightSkipped() override { return weightSkipped_; }
     int  sentGrams() override { return sentGrams_; }
     int  spoolLevels(SpoolLevel* out, int max) override;
+    bool setSpoolWeight(const String& uid, int grams) override;
     bool takePrintEnded() override { const bool e = printEnded_; printEnded_ = false; return e; }
     void setWeightFromCloud(bool v) override { weightFromCloud_ = v; }
     String status() override;

@@ -41,6 +41,7 @@ bool takeRetry();          // the user asked to reconnect
 // attempt: connections are held open across screens, so leaving on its own
 // would let a printer that is not answering keep retrying unseen.
 bool takeCancelLink();
-bool takePush();           // the user asked to send the weights to the account
+bool takePush();
+bool takePull();           // the user asked to put the account's weights on the printer           // the user asked to send the weights to the account
 
 }  // namespace screen_slots

@@ -210,6 +210,9 @@ enum StrId : uint8_t {
     S_LOAD_NOTAG,
     S_LOAD_JOB,
     S_LOAD_WRONG,
+    S_PULL_WEIGHTS,
+    S_PULL_BUSY,
+    S_PULL_DONE,
     S_COUNT
 };
 

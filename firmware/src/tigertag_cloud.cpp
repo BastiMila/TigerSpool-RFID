@@ -1757,6 +1757,7 @@ namespace {
     int                  g_pushN = 0;
     volatile bool        g_pushDone = false;
     int                  g_pushWritten = 0, g_pushSkipped = 0, g_pushFailed = 0;
+    bool                 g_pushPull = false;     // this run reads, it does not write
 
     // One write of `grams` to an inventory document that must already exist.
     void addWrite(JsonArray writes, const String& docUid, int grams) {
@@ -1781,7 +1782,26 @@ namespace {
         for (int i = 0; i < g_pushN; i++) {
             const String uid = stockKey(g_push[i].uid);
             const int grams = g_push[i].grams;
+            if (g_pushPull) g_push[i].grams = -1;     // until the account says otherwise
             if (!token) { failed++; continue; }
+            if (g_pushPull) {
+                String resp;
+                const int hc = httpsGET(base + "/users/" + g_uid + "/inventory/" + uid +
+                                        "?mask.fieldPaths=weight_available&mask.fieldPaths=deleted",
+                                        resp, g_idToken.c_str());
+                JsonDocument d;
+                if (hc == 404) { skipped++; Serial.printf("[pull] %s: not in the account\n", uid.c_str()); continue; }
+                if (hc != 200 || deserializeJson(d, resp)) {
+                    failed++; Serial.printf("[pull] %s: read http %d\n", uid.c_str(), hc); continue;
+                }
+                JsonObjectConst f = d["fields"];
+                const String cur = fsStr(f, "weight_available");
+                if (fsBool(f, "deleted") == 1 || cur.isEmpty()) { skipped++; continue; }
+                g_push[i].grams = (int)cur.toFloat();
+                written++;
+                Serial.printf("[pull] %s: %d g in the account\n", uid.c_str(), g_push[i].grams);
+                continue;
+            }
             // What the account holds now, and the twin chip if there is one.
             String resp;
             const int hc = httpsGET(base + "/users/" + g_uid + "/inventory/" + uid +
@@ -1827,7 +1847,13 @@ namespace {
     }
 }  // namespace
 
-bool ttcloud::startWeightPush(const SpoolWeight* w, int n) {
+static bool startPushTask(const ttcloud::SpoolWeight* w, int n, bool pull);
+
+bool ttcloud::startWeightPush(const SpoolWeight* w, int n) { return startPushTask(w, n, false); }
+bool ttcloud::startWeightPull(const SpoolWeight* w, int n) { return startPushTask(w, n, true); }
+
+static bool startPushTask(const ttcloud::SpoolWeight* w, int n, bool pull) {
+    using namespace ttcloud;
     if (n <= 0 || g_uid.isEmpty()) return false;
     if (g_pushBusy || g_asyncBusy || g_spoolBusy || g_hbBusy) return false;
     if (ESP.getMaxAllocHeap() < SYNC_STACK + 2048) {
@@ -1837,6 +1863,7 @@ bool ttcloud::startWeightPush(const SpoolWeight* w, int n) {
     if (n > MAX_PUSH) n = MAX_PUSH;
     for (int i = 0; i < n; i++) g_push[i] = w[i];
     g_pushN = n;
+    g_pushPull = pull;
     g_pushDone = false;
     g_pushBusy = true;
     if (xTaskCreatePinnedToCore(pushTaskFn, "ttPush", SYNC_STACK, nullptr, 1, nullptr, 0) != pdPASS) {
@@ -1848,8 +1875,17 @@ bool ttcloud::startWeightPush(const SpoolWeight* w, int n) {
 
 bool ttcloud::weightPushBusy() { return g_pushBusy; }
 
+bool ttcloud::takeWeightPull(SpoolWeight* out, int max, int& n, int& failed) {
+    n = 0;
+    if (!g_pushDone || g_pushBusy || !g_pushPull) return false;
+    g_pushDone = false;
+    for (int i = 0; i < g_pushN && n < max; i++) out[n++] = g_push[i];
+    failed = g_pushFailed;
+    return true;
+}
+
 bool ttcloud::takeWeightPush(int& written, int& skipped, int& failed) {
-    if (!g_pushDone || g_pushBusy) return false;
+    if (!g_pushDone || g_pushBusy || g_pushPull) return false;
     g_pushDone = false;
     written = g_pushWritten; skipped = g_pushSkipped; failed = g_pushFailed;
     return true;

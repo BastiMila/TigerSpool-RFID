@@ -265,4 +265,12 @@ namespace ttcloud {
     // The outcome of the last push, once: documents written, skipped (not
     // lower, not in the account), failed.
     bool takeWeightPush(int& written, int& skipped, int& failed);
+
+    // The other way: the account's `weight_available` for each of these chips,
+    // read in the push's own task (the two share it, so weightPushBusy() covers
+    // both). Nothing is written to the account. The result comes back once:
+    // `out[i].grams` is the account's figure, -1 where it had none or the read
+    // failed (`failed` counts the failures).
+    bool startWeightPull(const SpoolWeight* w, int n);
+    bool takeWeightPull(SpoolWeight* out, int max, int& n, int& failed);
 }

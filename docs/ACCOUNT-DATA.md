@@ -193,6 +193,14 @@ print finishes or is cancelled (`ttcloud::startWeightPush`):
   seen; only the downwards rule stands between that and a wrong figure.
 - **No queue.** A failed write is lost; the next push carries the current figure.
 
+**The other way, on its own button** ("Weights from the account",
+`ttcloud::startWeightPull`): for the same lanes, the account's
+`weight_available` is read and put on the lane with AFC's `SET_WEIGHT`, where
+it differs from what the lane holds. Nothing is written to the account. It is
+for a send whose weight did not come from the account in time - a slow
+network, the presence beat holding the session - so the lane kept the chip's
+figure. Upwards too: the account's weighing is the better figure.
+
 `weight_available` is the TigerScale's field. Whether a second writer on it is
 acceptable is still to be decided with TigerTag - see
 [ROADMAP.md](ROADMAP.md), "The spool's weight from the printer".

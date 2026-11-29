@@ -150,6 +150,9 @@ public:
     // were written into `out`.
     struct SpoolLevel { String uid; int grams = -1; };
     virtual int spoolLevels(SpoolLevel* out, int max) { (void)out; (void)max; return 0; }
+    // Sets the remaining grams of the slot holding this chip, the reverse of
+    // spoolLevels(): false when no slot here holds it or the write failed.
+    virtual bool setSpoolWeight(const String& uid, int grams) { (void)uid; (void)grams; return false; }
     // A print has just ended (finished or cancelled) since the last call:
     // the moment the weights are worth reporting without being asked.
     virtual bool takePrintEnded() { return false; }

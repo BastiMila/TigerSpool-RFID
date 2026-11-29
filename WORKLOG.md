@@ -41,6 +41,13 @@ message, and reset it to this header.
 
 ### Added
 
+- "Weights from the account" under "Weights to the account" on a Klipper/AFC
+  printer's slots: the account's `weight_available` for each lane this device
+  filled is read (in the push's task, so the two never overlap) and put on the
+  lane with `SET_WEIGHT` where it differs. For the sends whose weight did not
+  arrive from the account in time; the note says how many were set and how
+  many already matched, for three seconds.
+
 - Load requests from a slicer: a plugin writes `load_requests` into this box's
   presence document (per printer: per slot the spool's uids, material and rack
   place), and the box shows them - the wanted slots' number on an orange bar in
