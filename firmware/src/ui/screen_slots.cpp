@@ -534,8 +534,19 @@ void show(const char* printerName, PrinterBackend* backend,
     if (wantNote && n > 0) frame::caption(wantNote, theme::WARN);
 
     if (canPush && n > 0) {
-        frame::button(body, i18n::T(S_PUSH_WEIGHTS), 0, onPush);
-        frame::button(body, i18n::T(S_PULL_WEIGHTS), 0, onPull);
+        // The two weight buttons carry a phrase, not a verb: at the buttons'
+        // 20 px "Gewichte aus der Cloud" ran off both edges. 16 px fits it,
+        // and a longer language is cut with a dot rather than clipped.
+        for (int k = 0; k < 2; k++) {
+            lv_obj_t* btn = frame::button(body, i18n::T(k ? S_PULL_WEIGHTS : S_PUSH_WEIGHTS), 0,
+                                          k ? onPull : onPush);
+            lv_obj_t* l = lv_obj_get_child(btn, 0);
+            lv_obj_set_style_text_font(l, &font_ui_16, 0);
+            lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+            lv_obj_set_width(l, theme::SCREEN_W - 2 * theme::PAD - 16);
+            lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+            lv_obj_center(l);
+        }
         s_pushNote = frame::caption(pushNote ? pushNote : "", theme::TEXT_DIM);
     }
 }
